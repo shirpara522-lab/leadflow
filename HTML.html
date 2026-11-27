@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en"><head><base target="_top"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeadFlow</title>
+<style>
+:root{--bg:#f3f1ec;--card:#fff;--ink:#1d2433;--mut:#6b7280;--line:#e3dfd6;--acc:#0f6b5c;--accT:#fff;--warn:#c2410c;--warnBg:#ffedd5;--due:#a16207;--dueBg:#fef3c7}
+@media(prefers-color-scheme:dark){:root{--bg:#14181f;--card:#1d232d;--ink:#e8eaee;--mut:#9aa3b2;--line:#2c3441;--acc:#3fb9a3;--accT:#07211c;--warn:#fdba74;--warnBg:#43210d;--due:#fde68a;--dueBg:#3b2f0a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,"Noto Sans Gujarati",sans-serif}
+main{max-width:1500px;margin:0 auto;padding:14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:22px;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{background:var(--acc);color:var(--accT);border:0;border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:500}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:8px}
+.chip{flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer;white-space:nowrap;font-size:14px}
+.chip b{margin-left:4px}
+.chip.on{background:var(--acc);color:var(--accT);border-color:var(--acc)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+textarea{min-height:70px;resize:vertical}
+label{font-size:13px;color:var(--mut);display:block;margin:8px 0 2px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.board{display:flex;gap:10px;overflow-x:auto;align-items:flex-start;padding-bottom:12px;scroll-snap-type:x proximity}
+.col{flex:0 0 260px;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:12px;padding:8px;scroll-snap-align:start;min-height:140px;max-height:calc(100vh - 190px);display:flex;flex-direction:column}
+.board.one .col{flex:1 1 100%;max-width:520px}
+.col.over{outline:2px dashed var(--c)}
+.ch{display:flex;justify-content:space-between;font-weight:600;padding:2px 4px 8px}
+.ch span{color:var(--mut);font-weight:500}
+.cards{overflow-y:auto;display:grid;gap:8px;align-content:start}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer}
+.card:active{opacity:.7}
+.nm{font-weight:600}.sub{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.late{color:var(--warn);background:var(--warnBg);border-radius:6px;padding:0 6px}.today{color:var(--due);background:var(--dueBg);border-radius:6px;padding:0 6px}
+.none{color:var(--mut);font-size:13px;padding:6px 4px}
+.tl{border-left:2px solid var(--line);margin:10px 0 0 6px;padding-left:12px}
+.ev{margin-bottom:12px}.ev small{color:var(--mut)}
+#msg{font-size:13px;color:var(--mut)}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);width:min(520px,94vw);max-height:92vh;padding:16px}
+dialog::backdrop{background:#0009}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+#lock{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+#lock .box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;width:min(360px,100%)}
+#lock h2{margin:0 0 4px}#lockerr{color:var(--warn);font-size:13px;min-height:18px;margin-top:6px}
+</style></head><body>
+<div id="lock"><form class="box" id="lockf">
+<h2>LeadFlow</h2><div class="sub" style="white-space:normal;margin-bottom:10px">Password nakho</div>
+<input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>
+<div id="lockerr"></div>
+<button class="btn" id="lockbtn" style="width:100%;margin-top:6px">Open</button>
+</form></div>
+<main style="display:none" id="app">
+<header><h1>LeadFlow</h1>
+<div><span id="msg"></span> <button class="btn alt" id="rf">Refresh</button> <button class="btn alt" id="lo">Logout</button> <button class="btn" id="add">+ New Lead</button></div></header>
+<input id="q" placeholder="Search by name, company or phone..." style="margin-bottom:10px">
+<div class="chips" id="chips"></div>
+<div class="board" id="board"></div>
+
+<dialog id="dlg"><form method="dialog" id="lf">
+<h3 style="margin:0 0 4px">New Lead</h3>
+<label>Name *</label><input id="n" required>
+<div class="row2"><div><label>Company</label><input id="c"></div><div><label>Phone</label><input id="p" inputmode="tel"></div></div>
+<label>Email</label><input id="e" type="email">
+<div class="row2"><div><label>Source</label><input id="s" placeholder="Referral, Instagram..."></div>
+<div><label>First follow-up date</label><input id="nf" type="date"></div></div>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn alt" value="x" formnovalidate>Cancel</button><button class="btn" value="ok">Save lead</button></div>
+</form></dialog>
+
+<dialog id="dd"><div id="detail"></div></dialog>
+
+<script>
+const ST=["New","Processing","Closing","Interested","Not Interested","Visit","Done"];
+const COL={"New":"#3b82f6","Processing":"#f59e0b","Closing":"#8b5cf6","Interested":"#10b981","Not Interested":"#9ca3af","Visit":"#ec4899","Done":"#16a34a"};
+let D=[],sel=null,flt="All",drag=null;
+const $=i=>document.getElementById(i);
+const td=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fd=d=>d?new Date(d+"T00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}):"—";
+const DEFAULT_API=""; // <-- Apps Script Web app URL ahiya mukjo ()
+let API=DEFAULT_API;try{API=localStorage.getItem("lf_api")||DEFAULT_API}catch(e){}
+let PW="";
+async function run(fn,...args){
+  const r=await fetch(API,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args,token:PW})});
+  const j=await r.json();
+  if(j.error)throw new Error(j.error);
+  return j.r}
+const fin=l=>l.status=="Done"||l.status=="Not Interested";
+function due(l){if(!l.next||fin(l))return"";return l.next<td()?"late":l.next==td()?"today":""}
+const norm=s=>ST.includes(s)?s:"New";
+async function load(){
+  $("msg").textContent="Loading from Google Sheet...";
+  try{
+    const r=await run("getData");
+    D=r.leads.map(x=>({id:x[0],name:x[1],company:x[2],phone:x[3],email:x[4],source:x[5],status:norm(x[6]),created:x[7],next:x[8],last:x[9],note:x[10],count:x[11],fu:[]}));
+    r.fu.forEach(f=>{const l=D.find(x=>x.id==f[0]);if(l)l.fu.push({date:f[2],note:f[3],next:f[4],status:f[5]})});
+    $("msg").textContent="";
+  }catch(e){$("msg").textContent="Error: "+(e.message||e)}
+  render();
+}
+function render(){
+  const q=$("q").value.toLowerCase();
+  const chips=[["All",D.length,"All"],["Today",D.filter(l=>due(l)=="today").length,"Today"],["Overdue",D.filter(l=>due(l)=="late").length,"Overdue"],...ST.map(s=>[s,D.filter(l=>l.status==s).length,s])];
+  $("chips").innerHTML=chips.map(c=>`<div class="chip ${flt==c[0]?"on":""}" data-f="${c[0]}" role="button" tabindex="0">${COL[c[0]]?`<span class="dot" style="background:${COL[c[0]]}"></span>`:""}${c[2]}<b>${c[1]}</b></div>`).join("");
+  const match=l=>(l.name+l.company+l.phone).toLowerCase().includes(q)&&(flt=="Today"?due(l)=="today":flt=="Overdue"?due(l)=="late":true);
+  const cols=ST.includes(flt)?[flt]:ST;
+  $("board").className="board"+(ST.includes(flt)?" one":"");
+  $("board").innerHTML=cols.map(s=>{
+    const L=D.filter(l=>l.status==s&&match(l)).sort((a,b)=>(a.next||"9999").localeCompare(b.next||"9999"));
+    return`<div class="col" data-s="${s}" style="--c:${COL[s]}"><div class="ch">${s}<span>${L.length}</span></div><div class="cards">`+
+    (L.length?L.map(l=>`<div class="card" draggable="true" data-id="${esc(l.id)}" tabindex="0">
+      <div class="nm">${esc(l.name)}</div>
+      <div class="sub">${esc(l.company)}${l.phone?" · "+esc(l.phone):""}</div>
+      <div class="sub">Next: <span class="${due(l)}">${fd(l.next)}</span></div>
+      ${l.note?`<div class="sub">${esc(l.note)}</div>`:""}</div>`).join(""):`<div class="none">No leads</div>`)+`</div></div>`}).join("");
+  if($("dd").open)detail();
+}
+function detail(){
+  const l=D.find(x=>x.id==sel);
+  if(!l){$("dd").close();return}
+  const keep=$("fnote")?{n:$("fnote").value,d:$("fdte").value,x:$("fnx").value}:null;
+  const ev=l.fu.slice().sort((a,b)=>b.date.localeCompare(a.date));
+  $("detail").innerHTML=`<div class="top"><h3 style="margin:0">${esc(l.name)}</h3><button class="btn alt" id="cls">Close</button></div>
+  <div class="sub" style="white-space:normal">${esc(l.company)} ${l.phone?`· <a href="tel:${esc(l.phone)}" style="color:var(--acc)">${esc(l.phone)}</a>`:""} ${l.email?"· "+esc(l.email):""} ${l.source?"· "+esc(l.source):""}</div>
+  <label>Status</label><select id="st">${ST.map(s=>`<option ${s==l.status?"selected":""}>${s}</option>`).join("")}</select>
+  <hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><b>Add follow-up</b>
+  <div class="row2"><div><label>Follow-up date</label><input type="date" id="fdte" value="${keep?keep.d:td()}"></div>
+  <div><label>Next follow-up date</label><input type="date" id="fnx" value="${keep?keep.x:(l.next||"")}"></div></div>
+  <label>What was discussed?</label><textarea id="fnote" placeholder="Notes from the conversation...">${keep?esc(keep.n):""}</textarea>
+  <div class="top" style="margin-top:8px"><button class="btn" id="fadd">Save follow-up</button><button class="btn alt" id="del">Delete lead</button></div>
+  <div class="tl">${ev.length?ev.map(e=>`<div class="ev"><b>${fd(e.date)}</b> <small>· status: ${esc(e.status)}${e.next?" · next: "+fd(e.next):""}</small><div>${esc(e.note||"(no notes)").replace(/\n/g,"<br>")}</div></div>`).join(""):`<div class="none">No follow-ups yet.</div>`}</div>`;
+}
+function openLead(id){sel=id;$("dd").showModal();detail()}
+async function act(btn,fn,...a){
+  if(btn)btn.disabled=true;$("msg").textContent="Saving to Google Sheet...";
+  try{await run(fn,...a)}catch(e){alert("Could not save: "+(e.message||e))}
+  await load();
+}
+document.addEventListener("click",e=>{
+  const c=e.target.closest(".chip");if(c){flt=c.dataset.f;render()}
+  const r=e.target.closest(".card");if(r)openLead(r.dataset.id);
+  if(e.target.id=="cls")$("dd").close();
+  if(e.target.id=="fadd"){const note=$("fnote").value.trim(),nx=$("fnx").value;if(!note&&!nx)return;
+    const l=D.find(x=>x.id==sel);
+    act(e.target,"addFollowUp",{id:sel,date:$("fdte").value||td(),note,next:nx,status:$("st").value}).then(()=>{if($("fnote"))$("fnote").value=""})}
+  if(e.target.id=="del"&&confirm("Delete this lead and its full history from the Google Sheet?")){const id=sel;sel=null;$("dd").close();act(null,"deleteLead",id)}
+});
+document.addEventListener("change",e=>{if(e.target.id=="st")move(sel,e.target.value)});
+function move(id,s){const l=D.find(x=>x.id==id);if(!l||l.status==s)return;l.status=s;render();act(null,"updateStatus",id,s)}
+// drag and drop (desktop)
+document.addEventListener("dragstart",e=>{const c=e.target.closest&&e.target.closest(".card");if(c){drag=c.dataset.id;e.dataTransfer.setData("text/plain",drag)}});
+document.addEventListener("dragover",e=>{const c=e.target.closest&&e.target.closest(".col");if(c&&drag){e.preventDefault();c.classList.add("over")}});
+document.addEventListener("dragleave",e=>{const c=e.target.closest&&e.target.closest(".col");if(c)c.classList.remove("over")});
+document.addEventListener("drop",e=>{const c=e.target.closest&&e.target.closest(".col");if(c&&drag){e.preventDefault();c.classList.remove("over");move(drag,c.dataset.s);drag=null}});
+document.addEventListener("keydown",e=>{if(e.key=="Enter"&&(e.target.classList.contains("card")||e.target.classList.contains("chip")))e.target.click()});
+$("q").oninput=render;$("rf").onclick=load;
+$("add").onclick=()=>{$("lf").reset();$("dlg").showModal()};
+$("lf").addEventListener("submit",async e=>{if(e.submitter&&e.submitter.value!="ok")return;
+  $("msg").textContent="Saving to Google Sheet...";
+  try{sel=await run("addLead",{name:$("n").value.trim(),company:$("c").value,phone:$("p").value,email:$("e").value,source:$("s").value,next:$("nf").value,today:td()})}
+  catch(err){alert("Could not save: "+(err.message||err))}
+  load();
+});
+// ---- Password gate ----
+const PWK="lf_pw";
+function unlock(){$("lock").style.display="none";$("app").style.display="block";load()}
+let lastErr="";
+async function tryPw(pw){PW=pw;lastErr="";try{return await run("ping")===true}catch(e){PW="";lastErr=e.message||String(e);return false}}
+function resetUrl(){const u=(prompt("Navo Apps Script URL paste karo:")||"").trim();if(!u)return;try{localStorage.setItem("lf_api",u)}catch(x){}location.reload()}
+$("lockf").addEventListener("submit",async e=>{
+  e.preventDefault();const b=$("lockbtn");b.disabled=true;$("lockerr").textContent="";
+  const pw=$("pw").value;
+  if(await tryPw(pw)){try{sessionStorage.setItem(PWK,pw)}catch(x){}unlock()}
+  else{
+    if(lastErr=="unauthorized"){$("lockerr").textContent="Galat password"}
+    else{$("lockerr").innerHTML="Backend sathe connect nathi thatu ("+esc(lastErr)+"). <a href='#' onclick='resetUrl();return false' style='color:var(--acc)'>URL badlo</a>"}
+    $("pw").value="";$("pw").focus()}
+  b.disabled=false});
+$("lo").onclick=()=>{try{sessionStorage.removeItem(PWK)}catch(x){}location.reload()};
+(async()=>{
+  if(!API){API=(prompt("Apps Script Web app URL paste karo:")||"").trim();try{localStorage.setItem("lf_api",API)}catch(x){}}
+  let pw="";try{pw=sessionStorage.getItem(PWK)||""}catch(x){}
+  if(pw&&await tryPw(pw))unlock();else $("pw").focus()})();
+</script></main></body></html>
